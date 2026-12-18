@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>MedStage · teste de voz do paciente</title>
 <style>
 :root{--bg:#0b1630;--card:#13224a;--ink:#eef3ff;--mut:#9fb0d8;--ac:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
@@ -130,6 +131,27 @@ function tipoDe(c) {
   if (fem) return idade >= 40 ? "mulher_madura" : "mulher_jovem";
   return "homem";
 }
+const FEM = { mulher_jovem: 1, mulher_madura: 1, mae: 1, idosa: 1 };
+function vozGratis(tipo) {
+  const fem = !!FEM[tipo], velho = tipo === "idosa" || tipo === "idoso";
+  const g = (x) => String(x.rotulos?.gender || "").toLowerCase(), a = (x) => String(x.rotulos?.age || "").toLowerCase();
+  const gratis = vozes.filter((x) => x.categoria === "premade");
+  const doSexo = gratis.filter((x) => g(x) === (fem ? "female" : "male"));
+  const lista = doSexo.length ? doSexo : gratis;
+  const nota = (x) => (velho ? (/old/.test(a(x)) ? 2 : /middle/.test(a(x)) ? 1 : 0) : (/young/.test(a(x)) ? 1 : 0));
+  return [...lista].sort((x, y) => nota(y) - nota(x))[0] || vozes[0];
+}
+// Gera a fala; se a voz escolhida for paga e o plano for grátis (402), troca por uma grátis do mesmo tipo.
+async function falarComReserva(dados, tipo) {
+  try { return await chamar("voz-teste", dados); }
+  catch (e) {
+    if (!/402/.test(e.message)) throw e;
+    const g = vozGratis(tipo);
+    const r = await chamar("voz-teste", { ...dados, voz_id: g.id });
+    r.aviso = `A voz escolhida é paga. No plano grátis, usei ${g.nome} no lugar.`;
+    return r;
+  }
+}
 const ajusteServidor = (t) => (t === "idosa" || t === "idoso") ? t : (t === "mae" || t === "mulher_madura" || t === "mulher_jovem") ? "mulher" : "homem";
 let token = "", casos = [], vozes = [], consulta = null, caso = null, conversa = [], conta = { falas: 0, chars: 0, brl: 0, ms: 0 };
 const player = new Audio();
@@ -186,7 +208,7 @@ async function carregarVozes() {
   PERFIS.forEach((p) => {
     if (!mm[p] || !vozes.some((x) => x.id === mm[p])) {
       const alvo = vozes.find((x) => String(x.nome || "").toLowerCase().includes(PADRAO[p]));
-      mm[p] = (alvo || vozes[0] || {}).id || "";
+      mm[p] = (alvo || vozGratis(p) || {}).id || "";
     }
     const s = $("v-" + p); if (s && mm[p]) s.value = mm[p];
   });
@@ -198,8 +220,8 @@ $("btOuvir").onclick = async () => {
   $("stOuvir").textContent = "Gerando...";
   try {
     const p = $("perfTeste").value;
-    const r = await chamar("voz-teste", { acao: "falar", texto: $("txtTeste").value, voz_id: vozDo(p), perfil: ajusteServidor(p), modelo: $("modelo").value });
-    $("stOuvir").textContent = `${r.caracteres} caracteres · ${brl(r.custo_brl)} · ${r.ms} ms · ${r.modelo}`;
+    const r = await falarComReserva({ acao: "falar", texto: $("txtTeste").value, voz_id: vozDo(p), perfil: ajusteServidor(p), modelo: $("modelo").value }, p);
+    $("stOuvir").textContent = `${r.aviso ? r.aviso + " · " : ""}${r.caracteres} caracteres · ${brl(r.custo_brl)} · ${r.ms} ms · ${r.modelo}`;
     tocar(r.audio_base64);
   } catch (e) { $("stOuvir").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
 };
@@ -250,13 +272,14 @@ async function perguntar() {
     const b = bolha("p", r.texto, "");
     if ($("vozOn").checked) {
       $("stChat").textContent = "Gerando voz...";
-      const v = await chamar("voz-teste", { acao: "falar", texto: r.texto, voz_id: vozDo(caso.tipo), perfil: ajusteServidor(caso.tipo), consulta_id: consulta, caso_id: caso.id, modelo: $("modelo").value });
+      const v = await falarComReserva({ acao: "falar", texto: r.texto, voz_id: vozDo(caso.tipo), perfil: ajusteServidor(caso.tipo), consulta_id: consulta, caso_id: caso.id, modelo: $("modelo").value }, caso.tipo);
+      if (v.aviso) $("stChat").textContent = v.aviso;
       conta.falas++; conta.chars += v.caracteres; conta.brl += v.custo_brl; conta.ms += v.ms; atualizarKpi();
       b.querySelector(".meta").innerHTML = `${v.caracteres} caracteres · ${brl(v.custo_brl)} · ${v.ms} ms <button class="sec" style="width:auto;min-height:32px;padding:2px 10px;margin-left:6px">▶</button>`;
       b.querySelector("button").onclick = () => tocar(v.audio_base64);
       tocar(v.audio_base64);
     }
-    $("stChat").textContent = "";
+    if (!/plano grátis/.test($("stChat").textContent)) $("stChat").textContent = "";
   } catch (e) { $("stChat").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
   $("btPerg").disabled = false; $("perg").focus();
 }
