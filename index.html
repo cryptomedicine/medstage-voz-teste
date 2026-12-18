@@ -213,6 +213,7 @@ async function perguntar() {
   $("stChat").textContent = "Paciente pensando...";
   try {
     const r = await chamar("paciente", { acao: "perguntar", consulta_id: consulta, conversa });
+    if (!r.texto) { conversa.pop(); $("stChat").innerHTML = '<span class="erro">O paciente voltou sem resposta (falha da IA, não da voz). Pergunte de novo.</span>'; $("btPerg").disabled = false; return; }
     conversa.push({ r: "p", t: r.texto });
     const b = bolha("p", r.texto, "");
     if ($("vozOn").checked) {
