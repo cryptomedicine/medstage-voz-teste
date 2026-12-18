@@ -46,7 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;borde
 
 <section id="secVozes" class="hide">
   <h2>2. Vozes por tipo de paciente</h2>
-  <p class="meta">"✓ grátis" são as vozes padrão do ElevenLabs, que funcionam no plano grátis. "pago" são as da Voice Library, que só funcionam pela API em plano pago (Starter ou acima). A página escolhe sozinha uma voz para cada tipo. Para trocar, escolha outra na lista: fica salvo neste aparelho.</p>
+  <p class="meta">Só as vozes grátis do ElevenLabs. A página escolhe sozinha uma voz feminina ou masculina, mais jovem ou mais velha, para cada tipo. Para trocar, escolha outra na lista: fica salvo neste aparelho.</p>
   <p id="stChave" class="meta"></p>
   <div class="row" id="mapa"></div>
   <label for="modelo">Modelo de voz</label>
@@ -118,7 +118,7 @@ const $ = (i) => document.getElementById(i);
 const brl = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
 const PERFIS = ["mulher_jovem", "mulher_madura", "mae", "idosa", "homem", "pai", "idoso"];
 const NOMES = { mulher_jovem: "mulher jovem (até 39)", mulher_madura: "mulher de 40 a 59", mae: "mãe ou acompanhante mulher", idosa: "idosa (60+)", homem: "homem adulto (até 59)", pai: "pai ou acompanhante homem", idoso: "idoso (60+)" };
-// Escolha do Joaquim (18/12): Annalise jovem, Raquel mãe e mulher mais velha, Borges homem adulto, Elial senhor.
+// Escolha do Joaquim para o plano pago (18/12): Annalise jovem, Raquel mãe e mulher mais velha, Borges homem adulto, Elial senhor. No plano grátis não é usada.
 const PADRAO = { mulher_jovem: "annalise", mulher_madura: "raquel", mae: "raquel", idosa: "raquel", homem: "borges", pai: "borges", idoso: "elial" };
 // Tipo de voz pelo caso: quem responde (mãe/pai), idade e sexo.
 function tipoDe(c) {
@@ -157,8 +157,8 @@ let token = "", casos = [], vozes = [], consulta = null, caso = null, conversa =
 const player = new Audio();
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-function mapa() { try { return JSON.parse(localStorage.getItem("ms-voz-mapa3") || "{}"); } catch { return {}; } }
-function salvarMapa(m) { try { localStorage.setItem("ms-voz-mapa3", JSON.stringify(m)); } catch {} }
+function mapa() { try { return JSON.parse(localStorage.getItem("ms-voz-mapa4") || "{}"); } catch { return {}; } }
+function salvarMapa(m) { try { localStorage.setItem("ms-voz-mapa4", JSON.stringify(m)); } catch {} }
 
 async function chamar(fn, body) {
   const r = await fetch(`${URL_SB}/functions/v1/${fn}`, { method: "POST", headers: { Authorization: "Bearer " + token, apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -200,15 +200,16 @@ $("btEntrar").onclick = async () => {
 
 async function carregarVozes() {
   const v = await chamar("voz-teste", { acao: "vozes" });
-  vozes = v.vozes;
+  // Plano grátis: só as vozes padrão (premade). As da Voice Library ficam de fora.
+  vozes = v.vozes.filter((x) => x.categoria === "premade");
+  if (!vozes.length) vozes = v.vozes;
   const m = mapa();
-  $("mapa").innerHTML = PERFIS.map((p) => `<div><label for="v-${p}">Voz para ${NOMES[p]}</label><select id="v-${p}" data-p="${p}">${vozes.map((x) => `<option value="${esc(x.id)}" ${m[p] === x.id ? "selected" : ""}>${x.categoria === "premade" ? "✓ grátis · " : "pago · "}${esc(x.nome)}${x.rotulos?.gender ? " · " + (x.rotulos.gender === "female" ? "feminina" : x.rotulos.gender === "male" ? "masculina" : esc(x.rotulos.gender)) : ""}${x.rotulos?.age ? " · " + esc(x.rotulos.age) : ""}${x.rotulos?.accent ? " · " + esc(x.rotulos.accent) : ""}</option>`).join("")}</select></div>`).join("");
+  $("mapa").innerHTML = PERFIS.map((p) => `<div><label for="v-${p}">Voz para ${NOMES[p]}</label><select id="v-${p}" data-p="${p}">${vozes.map((x) => `<option value="${esc(x.id)}" ${m[p] === x.id ? "selected" : ""}>${esc(x.nome)}${x.rotulos?.gender ? " · " + (x.rotulos.gender === "female" ? "feminina" : x.rotulos.gender === "male" ? "masculina" : esc(x.rotulos.gender)) : ""}${x.rotulos?.age ? " · " + esc(x.rotulos.age) : ""}${x.rotulos?.accent ? " · " + esc(x.rotulos.accent) : ""}</option>`).join("")}</select></div>`).join("");
   $("mapa").querySelectorAll("select").forEach((s) => s.onchange = () => { const mm = mapa(); mm[s.dataset.p] = s.value; salvarMapa(mm); });
   const mm = mapa();
   PERFIS.forEach((p) => {
     if (!mm[p] || !vozes.some((x) => x.id === mm[p])) {
-      const alvo = vozes.find((x) => String(x.nome || "").toLowerCase().includes(PADRAO[p]));
-      mm[p] = (alvo || vozGratis(p) || {}).id || "";
+      mm[p] = (vozGratis(p) || {}).id || "";
     }
     const s = $("v-" + p); if (s && mm[p]) s.value = mm[p];
   });
