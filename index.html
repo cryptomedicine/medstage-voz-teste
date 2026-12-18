@@ -45,7 +45,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;borde
 
 <section id="secVozes" class="hide">
   <h2>2. Vozes por tipo de paciente</h2>
-  <p class="meta">A página escolhe sozinha uma voz feminina ou masculina para cada tipo. Para trocar, escolha outra na lista: fica salvo neste aparelho.</p>
+  <p class="meta">"✓ grátis" são as vozes padrão do ElevenLabs, que funcionam no plano grátis. "pago" são as da Voice Library, que só funcionam pela API em plano pago (Starter ou acima). A página escolhe sozinha uma voz para cada tipo. Para trocar, escolha outra na lista: fica salvo neste aparelho.</p>
   <p id="stChave" class="meta"></p>
   <div class="row" id="mapa"></div>
   <label for="modelo">Modelo de voz</label>
@@ -180,7 +180,7 @@ async function carregarVozes() {
   const v = await chamar("voz-teste", { acao: "vozes" });
   vozes = v.vozes;
   const m = mapa();
-  $("mapa").innerHTML = PERFIS.map((p) => `<div><label for="v-${p}">Voz para ${NOMES[p]}</label><select id="v-${p}" data-p="${p}">${vozes.map((x) => `<option value="${esc(x.id)}" ${m[p] === x.id ? "selected" : ""}>${esc(x.nome)}${x.rotulos?.accent ? " · " + esc(x.rotulos.accent) : ""}${x.rotulos?.age ? " · " + esc(x.rotulos.age) : ""}</option>`).join("")}</select></div>`).join("");
+  $("mapa").innerHTML = PERFIS.map((p) => `<div><label for="v-${p}">Voz para ${NOMES[p]}</label><select id="v-${p}" data-p="${p}">${vozes.map((x) => `<option value="${esc(x.id)}" ${m[p] === x.id ? "selected" : ""}>${x.categoria === "premade" ? "✓ grátis · " : "pago · "}${esc(x.nome)}${x.rotulos?.gender ? " · " + (x.rotulos.gender === "female" ? "feminina" : x.rotulos.gender === "male" ? "masculina" : esc(x.rotulos.gender)) : ""}${x.rotulos?.age ? " · " + esc(x.rotulos.age) : ""}${x.rotulos?.accent ? " · " + esc(x.rotulos.accent) : ""}</option>`).join("")}</select></div>`).join("");
   $("mapa").querySelectorAll("select").forEach((s) => s.onchange = () => { const mm = mapa(); mm[s.dataset.p] = s.value; salvarMapa(mm); });
   const mm = mapa();
   PERFIS.forEach((p) => {
