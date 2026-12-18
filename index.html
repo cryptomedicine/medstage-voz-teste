@@ -48,10 +48,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;borde
   <p class="meta">A página escolhe sozinha uma voz feminina ou masculina para cada tipo. Para trocar, escolha outra na lista: fica salvo neste aparelho.</p>
   <p id="stChave" class="meta"></p>
   <div class="row" id="mapa"></div>
+  <label for="modelo">Modelo de voz</label>
+  <select id="modelo">
+    <option value="eleven_flash_v2_5">Flash: mais rápido e mais barato</option>
+    <option value="eleven_multilingual_v2">Multilingual v2: mais natural, custa o dobro</option>
+    <option value="eleven_v3">Eleven v3: mais expressivo, custa o dobro e é mais lento</option>
+  </select>
   <label for="txtTeste">Ouvir uma frase com a voz escolhida</label>
   <div class="row">
-    <input id="txtTeste" value="Doutor, essa dor começou ontem à noite, perto do umbigo, e agora tá aqui do lado direito.">
-    <select id="perfTeste"><option>homem</option><option>mulher</option><option>idoso</option><option>idosa</option></select>
+    <input id="txtTeste" value="Ah, doutor... olha, essa dor começou ontem de noite, sabe? Perto do umbigo. E agora tá aqui do lado direito.">
+    <select id="perfTeste"><option>idosa</option><option>idoso</option><option>mulher</option><option>homem</option></select>
   </div>
   <p><button id="btOuvir" class="sec">Ouvir</button></p>
   <p id="stOuvir" class="meta"></p>
@@ -181,8 +187,8 @@ $("btOuvir").onclick = async () => {
   $("stOuvir").textContent = "Gerando...";
   try {
     const p = $("perfTeste").value;
-    const r = await chamar("voz-teste", { acao: "falar", texto: $("txtTeste").value, voz_id: vozDo(p), perfil: p });
-    $("stOuvir").textContent = `${r.caracteres} caracteres · ${brl(r.custo_brl)} · ${r.ms} ms`;
+    const r = await chamar("voz-teste", { acao: "falar", texto: $("txtTeste").value, voz_id: vozDo(p), perfil: p, modelo: $("modelo").value });
+    $("stOuvir").textContent = `${r.caracteres} caracteres · ${brl(r.custo_brl)} · ${r.ms} ms · ${r.modelo}`;
     tocar(r.audio_base64);
   } catch (e) { $("stOuvir").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
 };
@@ -192,6 +198,8 @@ function mostrarCaso() {
   if (caso) $("infoCaso").textContent = `${caso.profissao} · quem fala: ${caso.quem} (${caso.perfil})`;
 }
 $("caso").onchange = mostrarCaso;
+try { const m = localStorage.getItem("ms-voz-modelo"); if (m) $("modelo").value = m; } catch {}
+$("modelo").onchange = () => { try { localStorage.setItem("ms-voz-modelo", $("modelo").value); } catch {} };
 
 $("btIniciar").onclick = async () => {
   destravarAudio();
@@ -231,7 +239,7 @@ async function perguntar() {
     const b = bolha("p", r.texto, "");
     if ($("vozOn").checked) {
       $("stChat").textContent = "Gerando voz...";
-      const v = await chamar("voz-teste", { acao: "falar", texto: r.texto, voz_id: vozDo(caso.perfil), perfil: caso.perfil, consulta_id: consulta, caso_id: caso.id });
+      const v = await chamar("voz-teste", { acao: "falar", texto: r.texto, voz_id: vozDo(caso.perfil), perfil: caso.perfil, consulta_id: consulta, caso_id: caso.id, modelo: $("modelo").value });
       conta.falas++; conta.chars += v.caracteres; conta.brl += v.custo_brl; conta.ms += v.ms; atualizarKpi();
       b.querySelector(".meta").innerHTML = `${v.caracteres} caracteres · ${brl(v.custo_brl)} · ${v.ms} ms <button class="sec" style="width:auto;min-height:32px;padding:2px 10px;margin-left:6px">▶</button>`;
       b.querySelector("button").onclick = () => tocar(v.audio_base64);
