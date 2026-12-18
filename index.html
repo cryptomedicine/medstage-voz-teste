@@ -185,7 +185,7 @@ $("btIniciar").onclick = async () => {
   mostrarCaso();
   $("btIniciar").disabled = true; $("btIniciar").textContent = "Iniciando...";
   try {
-    const r = await chamar("paciente", { acao: "iniciar", caso_id: caso.id });
+    const r = await chamar("paciente-teste", { acao: "iniciar", caso_id: caso.id });
     consulta = r.consulta_id; conversa = []; conta = { falas: 0, chars: 0, brl: 0, ms: 0 };
     $("chat").innerHTML = ""; atualizarKpi();
     $("secChat").classList.remove("hide"); $("btEncerrar").disabled = false;
@@ -212,7 +212,7 @@ async function perguntar() {
   bolha("s", t); conversa.push({ r: "s", t });
   $("stChat").textContent = "Paciente pensando...";
   try {
-    const r = await chamar("paciente", { acao: "perguntar", consulta_id: consulta, conversa });
+    const r = await chamar("paciente-teste", { acao: "perguntar", consulta_id: consulta, conversa });
     if (!r.texto) { conversa.pop(); $("stChat").innerHTML = '<span class="erro">O paciente voltou sem resposta (falha da IA, não da voz). Pergunte de novo.</span>'; $("btPerg").disabled = false; return; }
     conversa.push({ r: "p", t: r.texto });
     const b = bolha("p", r.texto, "");
