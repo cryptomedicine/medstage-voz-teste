@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedStage · teste de voz do paciente</title>
+<style>
+:root{--bg:#0b1630;--card:#13224a;--ink:#eef3ff;--mut:#9fb0d8;--ac:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px}h2{font-size:19px;margin:0 0 10px}
+p.sub{color:var(--mut);margin:0 0 18px}
+section{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea,button{font:inherit;font-size:16px;border-radius:10px;border:1px solid #2c3f73;background:#0d1a3a;color:var(--ink);padding:10px 12px;width:100%}
+button{background:var(--ac);border:0;font-weight:600;cursor:pointer;min-height:44px}
+button.sec{background:#26386a}button:disabled{opacity:.5;cursor:default}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.msg{padding:10px 12px;border-radius:12px;margin:8px 0;max-width:85%}
+.s{background:#1e3a8a;margin-left:auto}.p{background:#0d1a3a;border:1px solid #2c3f73}
+.meta{font-size:13px;color:var(--mut);margin-top:4px}
+#chat{max-height:420px;overflow-y:auto;padding-right:4px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi div{background:#0d1a3a;border-radius:12px;padding:10px}.kpi b{display:block;font-size:22px}
+.aviso{font-size:14px;color:var(--warn)}.erro{color:var(--bad)}.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;border-bottom:1px solid #2c3f73;text-align:left}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Teste de voz do paciente</h1>
+<p class="sub">Página de teste do MedStage, separada do site. Só a conta admin entra. Cada fala é gerada no ElevenLabs e o custo fica gravado para calcular a média por consulta.</p>
+
+<section id="secLogin">
+  <h2>1. Entrar</h2>
+  <div class="row">
+    <div><label for="email">E-mail da conta admin</label><input id="email" type="email" autocomplete="username"></div>
+    <div><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password"></div>
+  </div>
+  <p><button id="btEntrar">Entrar</button></p>
+  <p id="stLogin" class="meta">Use o e-mail da conta admin do MedStage (o mesmo do /adm), não o nome de usuário.</p>
+</section>
+
+<section id="secVozes" class="hide">
+  <h2>2. Vozes por tipo de paciente</h2>
+  <p id="stChave" class="meta"></p>
+  <div class="row" id="mapa"></div>
+  <label for="txtTeste">Ouvir uma frase com a voz escolhida</label>
+  <div class="row">
+    <input id="txtTeste" value="Doutor, essa dor começou ontem à noite, perto do umbigo, e agora tá aqui do lado direito.">
+    <select id="perfTeste"><option>homem</option><option>mulher</option><option>idoso</option><option>idosa</option></select>
+  </div>
+  <p><button id="btOuvir" class="sec">Ouvir</button></p>
+  <p id="stOuvir" class="meta"></p>
+</section>
+
+<section id="secCaso" class="hide">
+  <h2>3. Consulta de teste</h2>
+  <label for="caso">Caso</label>
+  <select id="caso"></select>
+  <p id="infoCaso" class="meta"></p>
+  <div class="row">
+    <button id="btIniciar">Iniciar consulta</button>
+    <button id="btEncerrar" class="sec" disabled>Encerrar e ver média</button>
+  </div>
+  <p class="meta">Consulta de admin: não gasta vida, plantão nem sinapse. O custo da IA conta normalmente.</p>
+</section>
+
+<section id="secChat" class="hide">
+  <div class="kpi">
+    <div><span class="meta">Falas</span><b id="kFalas">0</b></div>
+    <div><span class="meta">Caracteres falados</span><b id="kChars">0</b></div>
+    <div><span class="meta">Voz nesta consulta</span><b id="kVoz">R$ 0,00</b></div>
+    <div><span class="meta">Tempo médio da voz</span><b id="kMs">–</b></div>
+  </div>
+  <div id="chat"></div>
+  <label for="perg">Sua pergunta ao paciente</label>
+  <textarea id="perg" rows="2" placeholder="Bom dia, o que trouxe o senhor aqui hoje?"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button id="btPerg">Perguntar</button>
+    <label style="display:flex;gap:8px;align-items:center;margin:0"><input id="vozOn" type="checkbox" checked style="width:auto"> Paciente fala em voz</label>
+  </div>
+  <p id="stChat" class="meta"></p>
+</section>
+
+<section id="secResumo" class="hide">
+  <h2>Média das consultas de teste</h2>
+  <div class="kpi">
+    <div><span class="meta">Consultas</span><b id="rN">0</b></div>
+    <div><span class="meta">Voz por consulta</span><b id="rVoz">–</b></div>
+    <div><span class="meta">IA por consulta</span><b id="rIa">–</b></div>
+    <div><span class="meta">Caracteres por consulta</span><b id="rChars">–</b></div>
+  </div>
+  <label for="qtd">Consultas por aluno no mês</label>
+  <input id="qtd" type="number" value="12" min="1">
+  <p id="proj"></p>
+  <div style="overflow-x:auto"><table><thead><tr><th>Consulta</th><th>Perguntas</th><th>Falas</th><th>Caracteres</th><th>Voz</th><th>IA</th></tr></thead><tbody id="tab"></tbody></table></div>
+  <p><button id="btResumo" class="sec">Atualizar média</button></p>
+</section>
+</main>
+
+<script>
+{
+const URL_SB = "https://epmeyjssbhtptiirzzdz.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwbWV5anNzYmh0cHRpaXJ6emR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjIxMjYsImV4cCI6MjExMjM5ODEyNn0.EJ6rFJ2R3Zr-e1belBQkFZwJoK2IUCZWgoGcKWzxGBQ";
+const $ = (i) => document.getElementById(i);
+const brl = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
+const PERFIS = ["homem", "mulher", "idoso", "idosa"];
+let token = "", casos = [], vozes = [], consulta = null, caso = null, conversa = [], conta = { falas: 0, chars: 0, brl: 0, ms: 0 };
+const player = new Audio();
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function mapa() { try { return JSON.parse(localStorage.getItem("ms-voz-mapa") || "{}"); } catch { return {}; } }
+function salvarMapa(m) { try { localStorage.setItem("ms-voz-mapa", JSON.stringify(m)); } catch {} }
+
+async function chamar(fn, body) {
+  const r = await fetch(`${URL_SB}/functions/v1/${fn}`, { method: "POST", headers: { Authorization: "Bearer " + token, apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erro || ("Erro " + r.status) + (d.detalhe ? " · " + d.detalhe : ""));
+  return d;
+}
+function destravarAudio() { player.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; player.play().catch(() => {}); }
+async function tocar(b64) { player.src = "data:audio/mpeg;base64," + b64; try { await player.play(); } catch { $("stChat").textContent = "O navegador bloqueou o som: toque em ▶ na mensagem."; } }
+
+function vozDo(perfil) { return mapa()[perfil] || vozes[0]?.id || ""; }
+
+$("btEntrar").onclick = async () => {
+  destravarAudio();
+  $("stLogin").textContent = "Entrando...";
+  let data;
+  try {
+    const r = await fetch(URL_SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("email").value.trim(), password: $("senha").value }) });
+    data = await r.json();
+    if (!r.ok) { $("stLogin").innerHTML = '<span class="erro">' + esc(/invalid/i.test(data.error_description || data.msg || "") ? "E-mail ou senha incorretos." : (data.error_description || data.msg || "Erro " + r.status)) + "</span>"; return; }
+  } catch (e) { $("stLogin").innerHTML = '<span class="erro">Sem conexão com o Supabase. Abra este arquivo no navegador do computador (Chrome, Edge ou Safari), não na prévia do app.</span>'; return; }
+  token = data.access_token;
+  $("senha").value = "";
+  try {
+    const st = await chamar("voz-teste", { acao: "status" });
+    $("stLogin").innerHTML = '<span class="ok">Conectado como admin.</span>';
+    $("stChave").innerHTML = st.chave_configurada
+      ? `Chave do ElevenLabs configurada · modelo ${esc(st.modelo)} · US$ ${st.preco_usd_1k} por mil caracteres · câmbio R$ ${st.cambio}`
+      : '<span class="aviso">Falta colar a chave ELEVENLABS_API_KEY nos segredos do Supabase. Depois, recarregue esta página.</span>';
+    ["secVozes", "secCaso", "secResumo"].forEach((i) => $(i).classList.remove("hide"));
+    const c = await chamar("voz-teste", { acao: "casos" });
+    casos = c.casos;
+    $("caso").innerHTML = casos.map((x) => `<option value="${esc(x.id)}">${esc(x.nome)} · ${esc(x.idade)} · ${esc(x.triagem)} · voz: ${esc(x.perfil)}</option>`).join("");
+    mostrarCaso();
+    if (st.chave_configurada) await carregarVozes();
+    await resumo();
+  } catch (e) { $("stLogin").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+};
+
+async function carregarVozes() {
+  const v = await chamar("voz-teste", { acao: "vozes" });
+  vozes = v.vozes;
+  const m = mapa();
+  $("mapa").innerHTML = PERFIS.map((p) => `<div><label for="v-${p}">Voz para ${p}</label><select id="v-${p}" data-p="${p}">${vozes.map((x) => `<option value="${esc(x.id)}" ${m[p] === x.id ? "selected" : ""}>${esc(x.nome)}${x.rotulos?.accent ? " · " + esc(x.rotulos.accent) : ""}${x.rotulos?.age ? " · " + esc(x.rotulos.age) : ""}</option>`).join("")}</select></div>`).join("");
+  $("mapa").querySelectorAll("select").forEach((s) => s.onchange = () => { const mm = mapa(); mm[s.dataset.p] = s.value; salvarMapa(mm); });
+  const mm = mapa(); PERFIS.forEach((p) => { if (!mm[p]) mm[p] = $("v-" + p).value; }); salvarMapa(mm);
+}
+
+$("btOuvir").onclick = async () => {
+  destravarAudio();
+  $("stOuvir").textContent = "Gerando...";
+  try {
+    const p = $("perfTeste").value;
+    const r = await chamar("voz-teste", { acao: "falar", texto: $("txtTeste").value, voz_id: vozDo(p), perfil: p });
+    $("stOuvir").textContent = `${r.caracteres} caracteres · ${brl(r.custo_brl)} · ${r.ms} ms`;
+    tocar(r.audio_base64);
+  } catch (e) { $("stOuvir").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+};
+
+function mostrarCaso() {
+  caso = casos.find((x) => x.id === $("caso").value);
+  if (caso) $("infoCaso").textContent = `${caso.profissao} · quem fala: ${caso.quem} (${caso.perfil})`;
+}
+$("caso").onchange = mostrarCaso;
+
+$("btIniciar").onclick = async () => {
+  destravarAudio();
+  mostrarCaso();
+  try {
+    const r = await chamar("paciente", { acao: "iniciar", caso_id: caso.id });
+    consulta = r.consulta_id; conversa = []; conta = { falas: 0, chars: 0, brl: 0, ms: 0 };
+    $("chat").innerHTML = ""; atualizarKpi();
+    $("secChat").classList.remove("hide"); $("btEncerrar").disabled = false;
+    $("stChat").textContent = "Consulta iniciada com " + caso.nome + ". Faça a primeira pergunta.";
+  } catch (e) { $("infoCaso").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+};
+
+function atualizarKpi() {
+  $("kFalas").textContent = conta.falas; $("kChars").textContent = conta.chars;
+  $("kVoz").textContent = brl(conta.brl); $("kMs").textContent = conta.falas ? Math.round(conta.ms / conta.falas) + " ms" : "–";
+}
+function bolha(cls, texto, meta) {
+  const d = document.createElement("div"); d.className = "msg " + cls;
+  d.innerHTML = esc(texto) + (meta ? `<div class="meta">${meta}</div>` : "");
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight; return d;
+}
+
+async function perguntar() {
+  const t = $("perg").value.trim(); if (!t || !consulta) return;
+  destravarAudio();
+  $("btPerg").disabled = true; $("perg").value = "";
+  bolha("s", t); conversa.push({ r: "s", t });
+  $("stChat").textContent = "Paciente pensando...";
+  try {
+    const r = await chamar("paciente", { acao: "perguntar", consulta_id: consulta, conversa });
+    conversa.push({ r: "p", t: r.texto });
+    const b = bolha("p", r.texto, "");
+    if ($("vozOn").checked) {
+      $("stChat").textContent = "Gerando voz...";
+      const v = await chamar("voz-teste", { acao: "falar", texto: r.texto, voz_id: vozDo(caso.perfil), perfil: caso.perfil, consulta_id: consulta, caso_id: caso.id });
+      conta.falas++; conta.chars += v.caracteres; conta.brl += v.custo_brl; conta.ms += v.ms; atualizarKpi();
+      b.querySelector(".meta").innerHTML = `${v.caracteres} caracteres · ${brl(v.custo_brl)} · ${v.ms} ms <button class="sec" style="width:auto;min-height:32px;padding:2px 10px;margin-left:6px">▶</button>`;
+      b.querySelector("button").onclick = () => tocar(v.audio_base64);
+      tocar(v.audio_base64);
+    }
+    $("stChat").textContent = "";
+  } catch (e) { $("stChat").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+  $("btPerg").disabled = false; $("perg").focus();
+}
+$("btPerg").onclick = perguntar;
+$("perg").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); perguntar(); } });
+
+$("btEncerrar").onclick = async () => { consulta = null; $("btEncerrar").disabled = true; $("secChat").classList.add("hide"); await resumo(); };
+$("btResumo").onclick = resumo;
+$("qtd").oninput = () => projetar();
+
+let ultimo = null;
+async function resumo() {
+  try {
+    ultimo = await chamar("voz-teste", { acao: "resumo" });
+    const m = ultimo.media, n = ultimo.consultas.length;
+    $("rN").textContent = n;
+    $("rVoz").textContent = n ? brl(m.voz_brl) : "–"; $("rIa").textContent = n ? brl(m.ia_brl) : "–";
+    $("rChars").textContent = n ? Math.round(m.caracteres) : "–";
+    $("tab").innerHTML = ultimo.consultas.map((c, i) => `<tr><td>${i + 1}</td><td>${c.perguntas}</td><td>${c.falas}</td><td>${c.caracteres}</td><td>${brl(c.voz_brl)}</td><td>${brl(c.ia_brl)}</td></tr>`).join("");
+    projetar();
+  } catch (e) { $("proj").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+}
+function projetar() {
+  if (!ultimo || !ultimo.consultas.length) { $("proj").textContent = "Faça pelo menos uma consulta com voz para ver a projeção."; return; }
+  const q = Math.max(1, Number($("qtd").value) || 12), m = ultimo.media;
+  $("proj").innerHTML = `Com ${q} consultas no mês, por aluno: voz <b>${brl(m.voz_brl * q)}</b> + IA <b>${brl(m.ia_brl * q)}</b> = <b>${brl((m.voz_brl + m.ia_brl) * q)}</b>.`;
+}
+}
+</script>
+</body>
+</html>
