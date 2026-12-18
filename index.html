@@ -69,6 +69,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;borde
 </section>
 
 <section id="secChat" class="hide">
+  <h2 id="tChat">Consulta em andamento</h2>
   <div class="kpi">
     <div><span class="meta">Falas</span><b id="kFalas">0</b></div>
     <div><span class="meta">Caracteres falados</span><b id="kChars">0</b></div>
@@ -182,13 +183,16 @@ $("caso").onchange = mostrarCaso;
 $("btIniciar").onclick = async () => {
   destravarAudio();
   mostrarCaso();
+  $("btIniciar").disabled = true; $("btIniciar").textContent = "Iniciando...";
   try {
     const r = await chamar("paciente", { acao: "iniciar", caso_id: caso.id });
     consulta = r.consulta_id; conversa = []; conta = { falas: 0, chars: 0, brl: 0, ms: 0 };
     $("chat").innerHTML = ""; atualizarKpi();
     $("secChat").classList.remove("hide"); $("btEncerrar").disabled = false;
     $("stChat").textContent = "Consulta iniciada com " + caso.nome + ". Faça a primeira pergunta.";
+    $("secChat").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { $("infoCaso").innerHTML = '<span class="erro">' + esc(e.message) + "</span>"; }
+  $("btIniciar").disabled = false; $("btIniciar").textContent = "Iniciar nova consulta";
 };
 
 function atualizarKpi() {
