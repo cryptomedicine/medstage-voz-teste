@@ -201,7 +201,7 @@ function atualizarKpi() {
 }
 function bolha(cls, texto, meta) {
   const d = document.createElement("div"); d.className = "msg " + cls;
-  d.innerHTML = esc(texto) + (meta ? `<div class="meta">${meta}</div>` : "");
+  d.innerHTML = esc(texto) + `<div class="meta">${meta || ""}</div>`;
   $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight; return d;
 }
 
